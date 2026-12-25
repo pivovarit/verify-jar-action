@@ -66,6 +66,10 @@ for JAR_FILE in "${JARS[@]}"; do
 
   classes=$(jar tf "$JAR_FILE" | grep '\.class$' | grep -vE 'module-info|package-info' || true)
 
+  # META-INF/versions/N is only visible to Java N and newer
+  classes=$(awk -F/ -v allowed="$((BYTECODE_VERSION - 44))" \
+    '!(/^META-INF\/versions\/[0-9]+\// && $3 + 0 > allowed + 0)' <<< "$classes")
+
   if [ -z "$classes" ]; then
     echo -e "  ${YELLOW}(no class files, skipping)${NC}"
     SUMMARY_ROWS+="| \`$(basename "$JAR_FILE")\` | 0 | ⚠️ No classes |\n"
