@@ -8,6 +8,7 @@ Fail the build if any `.class` file in a JAR is compiled for a higher Java versi
 
 - Scans JAR files in a given directory.
 - Inspects all `.class` files (ignores `module-info.class` and `package-info.class`).
+- Supports multi-release JARs: classes in `META-INF/versions/N` are checked only if `N` is within the allowed Java version.
 - Checks the major bytecode version of each class.
 - Fails the workflow if any class exceeds the configured maximum Java version.
 - Report-only mode for auditing without failing the build.
