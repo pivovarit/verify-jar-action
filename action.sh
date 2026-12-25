@@ -82,7 +82,8 @@ for JAR_FILE in "${JARS[@]}"; do
   JAR_VIOLATIONS=""
 
   while read -r f; do
-    if ! bytes=$(unzip -p "$JAR_FILE" "$f" 2>/dev/null | od -An -N8 -tu1); then
+    # drain the rest of the class, otherwise unzip dies with SIGPIPE on classes larger than the pipe buffer
+    if ! bytes=$(unzip -p "$JAR_FILE" "$f" 2>/dev/null | { od -An -N8 -tu1; cat > /dev/null; }); then
       echo -e "  ${YELLOW}$f ${CYAN}->${YELLOW} skipped (could not read class)${NC}"
       continue
     fi

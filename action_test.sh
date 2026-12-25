@@ -145,6 +145,26 @@ function test_jar_no_class_files_exits_with_zero() {
   assert_contains "skipping" "$output"
 }
 
+function test_large_non_compliant_class_is_not_skipped() {
+  # the class has to outgrow the pipe buffer (64KB)
+  local src_dir="$WORK_DIR/src"
+  local a b c
+  a=$(printf 'a%.0s' {1..60000})
+  b=$(printf 'b%.0s' {1..60000})
+  c=$(printf 'c%.0s' {1..60000})
+  mkdir -p "$src_dir"
+  echo "public class Large { String a = \"$a\"; String b = \"$b\"; String c = \"$c\"; }" > "$src_dir/Large.java"
+  javac --release 17 -d "$src_dir" "$src_dir/Large.java"
+  jar cf "$WORK_DIR/large.jar" -C "$src_dir" Large.class
+
+  local output
+  local exit_code=0
+  output=$(run_verify "$WORK_DIR" "" "52" "0") || exit_code=$?
+
+  assert_contains "Large.class — bytecode 61 exceeds allowed 52" "$output"
+  assert_equals "1" "$exit_code"
+}
+
 # --- Max checks ---
 
 function test_max_checks_limits_inspection_count() {
