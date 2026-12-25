@@ -35,24 +35,25 @@ jobs:
   verify-jar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Verify jar compatibility (using java-version)
-        uses: pivovarit/verify-jar-action@v1.2.0
+        uses: pivovarit/verify-jar-action@v1.4.0
         with:
           directory: 'target'
           java-version: '11'
 
       - name: Verify jar compatibility (using bytecode-version)
-        uses: pivovarit/verify-jar-action@v1.2.0
+        uses: pivovarit/verify-jar-action@v1.4.0
         with:
           directory: 'target'
           bytecode-version: '52'
           max-checks: 10
 
       - name: Audit jar compatibility (report-only, no build failure)
-        uses: pivovarit/verify-jar-action@v1.2.0
+        uses: pivovarit/verify-jar-action@v1.4.0
         with:
           directory: 'target'
           java-version: '17'
           fail-on-violation: 'false'
+```
