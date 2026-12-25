@@ -74,7 +74,7 @@ for JAR_FILE in "${JARS[@]}"; do
 
   class_list="$classes"
   if [ "$MAX_CHECKS" -gt 0 ]; then
-    class_list=$(echo "$classes" | head -n "$MAX_CHECKS")
+    class_list=$(head -n "$MAX_CHECKS" <<< "$classes")
   fi
 
   JAR_CHECKED=0
