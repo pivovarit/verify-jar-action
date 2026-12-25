@@ -330,6 +330,20 @@ function test_excluded_jar_suffixes_are_skipped() {
   assert_successful_code
 }
 
+# --- Bash compatibility ---
+
+function test_runs_with_system_bash() {
+  # /bin/bash is 3.2 on macOS
+  build_jar_with_release 8 "good.jar"
+
+  local output
+  local exit_code=0
+  output=$(INPUT_DIRECTORY="$WORK_DIR" INPUT_BYTECODE_VERSION="52" INPUT_MAX_CHECKS="0" /bin/bash "$VERIFY_SH" 2>&1) || exit_code=$?
+
+  assert_contains "Checked 1 class(es) — OK" "$output"
+  assert_equals "0" "$exit_code"
+}
+
 # --- Report-only mode ---
 
 function test_report_only_mode_exits_with_zero() {
