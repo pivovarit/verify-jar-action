@@ -9,14 +9,32 @@ CYAN='\033[0;36m'
 NC='\033[0m'
 
 DIR="${INPUT_DIRECTORY}"
-MAX_CHECKS="${INPUT_MAX_CHECKS}"
+MAX_CHECKS="${INPUT_MAX_CHECKS:-0}"
 FAIL_ON_VIOLATION="${INPUT_FAIL_ON_VIOLATION:-true}"
 
+invalid_input() {
+  echo -e "${RED}ERROR: invalid $1: '$2' (expected $3)${NC}"
+  exit 1
+}
+
 if [ -n "${INPUT_JAVA_VERSION:-}" ]; then
+  [[ "$INPUT_JAVA_VERSION" =~ ^[1-9][0-9]*$ ]] ||
+    invalid_input "java-version" "$INPUT_JAVA_VERSION" "a number, e.g. 8, 11, 17"
   BYTECODE_VERSION=$(( INPUT_JAVA_VERSION + 44 ))
 else
-  BYTECODE_VERSION="${INPUT_BYTECODE_VERSION}"
+  BYTECODE_VERSION="${INPUT_BYTECODE_VERSION:-52}"
+  [[ "$BYTECODE_VERSION" =~ ^[1-9][0-9]*$ ]] ||
+    invalid_input "bytecode-version" "$BYTECODE_VERSION" "a number, e.g. 52, 55, 61"
 fi
+
+[[ "$MAX_CHECKS" =~ ^[0-9]+$ ]] ||
+  invalid_input "max-checks" "$MAX_CHECKS" "a non-negative number"
+
+case "$FAIL_ON_VIOLATION" in
+  true|True|TRUE) FAIL_ON_VIOLATION="true" ;;
+  false|False|FALSE) FAIL_ON_VIOLATION="false" ;;
+  *) invalid_input "fail-on-violation" "$FAIL_ON_VIOLATION" "true or false" ;;
+esac
 
 echo -e "${BLUE}Scanning JARs in: $DIR${NC}"
 
@@ -25,7 +43,11 @@ if [ ! -d "$DIR" ]; then
   exit 1
 fi
 
-mapfile -d '' JARS < <(find "$DIR" -type f -name "*.jar" ! -name "*-javadoc.jar" ! -name "*-sources.jar" ! -name "*-test-sources.jar" -print0)
+# no mapfile, macOS ships with bash 3.2
+JARS=()
+while IFS= read -r -d '' jar_path; do
+  JARS+=("$jar_path")
+done < <(find "$DIR" -type f -name "*.jar" ! -name "*-javadoc.jar" ! -name "*-sources.jar" ! -name "*-test-sources.jar" -print0)
 
 if [ "${#JARS[@]}" -eq 0 ]; then
   echo -e "${RED}ERROR: No .jar files found in $DIR${NC}"
@@ -66,6 +88,10 @@ for JAR_FILE in "${JARS[@]}"; do
 
   classes=$(jar tf "$JAR_FILE" | grep '\.class$' | grep -vE 'module-info|package-info' || true)
 
+  # META-INF/versions/N is only visible to Java N and newer
+  classes=$(awk -F/ -v allowed="$((BYTECODE_VERSION - 44))" \
+    '!(/^META-INF\/versions\/[0-9]+\// && $3 + 0 > allowed + 0)' <<< "$classes")
+
   if [ -z "$classes" ]; then
     echo -e "  ${YELLOW}(no class files, skipping)${NC}"
     SUMMARY_ROWS+="| \`$(basename "$JAR_FILE")\` | 0 | ⚠️ No classes |\n"
@@ -74,7 +100,7 @@ for JAR_FILE in "${JARS[@]}"; do
 
   class_list="$classes"
   if [ "$MAX_CHECKS" -gt 0 ]; then
-    class_list=$(echo "$classes" | head -n "$MAX_CHECKS")
+    class_list=$(head -n "$MAX_CHECKS" <<< "$classes")
   fi
 
   JAR_CHECKED=0

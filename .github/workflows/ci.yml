@@ -25,3 +25,15 @@ jobs:
         if: steps.cache-bashunit.outputs.cache-hit != 'true'
         run: curl -sSL https://bashunit.typeddevs.com/install.sh | bash -s lib 0.34.1
       - run: ./lib/bashunit action_test.sh
+
+  verify-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Install bashunit
+        run: curl -sSL https://bashunit.typeddevs.com/install.sh | bash -s lib 0.34.1
+      - run: ./lib/bashunit action_test.sh
