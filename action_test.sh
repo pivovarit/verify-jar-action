@@ -158,6 +158,25 @@ function test_max_checks_limits_inspection_count() {
   assert_equals "1" "$checked"
 }
 
+function test_max_checks_with_large_class_listing() {
+  # the listing has to outgrow the pipe buffer (64KB)
+  build_jar_with_release 8 "single.jar"
+  local package_dir
+  package_dir="$WORK_DIR/content/$(printf 'p%.0s' {1..200})"
+  mkdir -p "$package_dir"
+  (cd "$WORK_DIR/content" && jar xf "$WORK_DIR/single.jar" Hello.class)
+  tee "$package_dir"/C{1..1000}.class < "$WORK_DIR/content/Hello.class" > /dev/null
+  rm "$WORK_DIR/single.jar"
+  jar cf "$WORK_DIR/many.jar" -C "$WORK_DIR/content" .
+
+  local output
+  local exit_code=0
+  output=$(run_verify "$WORK_DIR" "" "52" "5") || exit_code=$?
+
+  assert_contains "Checked 5 class(es)" "$output"
+  assert_equals "0" "$exit_code"
+}
+
 # --- Multiple JARs ---
 
 function test_multiple_jars_mixed_compliance_reports_violation() {
