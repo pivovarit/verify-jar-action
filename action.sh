@@ -25,7 +25,11 @@ if [ ! -d "$DIR" ]; then
   exit 1
 fi
 
-mapfile -d '' JARS < <(find "$DIR" -type f -name "*.jar" ! -name "*-javadoc.jar" ! -name "*-sources.jar" ! -name "*-test-sources.jar" -print0)
+# no mapfile, macOS ships with bash 3.2
+JARS=()
+while IFS= read -r -d '' jar_path; do
+  JARS+=("$jar_path")
+done < <(find "$DIR" -type f -name "*.jar" ! -name "*-javadoc.jar" ! -name "*-sources.jar" ! -name "*-test-sources.jar" -print0)
 
 if [ "${#JARS[@]}" -eq 0 ]; then
   echo -e "${RED}ERROR: No .jar files found in $DIR${NC}"
@@ -65,6 +69,10 @@ for JAR_FILE in "${JARS[@]}"; do
   echo -e "${BLUE}Checking $JAR_FILE${NC}"
 
   classes=$(jar tf "$JAR_FILE" | grep '\.class$' | grep -vE 'module-info|package-info' || true)
+
+  # META-INF/versions/N is only visible to Java N and newer
+  classes=$(awk -F/ -v allowed="$((BYTECODE_VERSION - 44))" \
+    '!(/^META-INF\/versions\/[0-9]+\// && $3 + 0 > allowed + 0)' <<< "$classes")
 
   if [ -z "$classes" ]; then
     echo -e "  ${YELLOW}(no class files, skipping)${NC}"

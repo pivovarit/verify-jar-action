@@ -199,6 +199,45 @@ function test_multiple_jars_mixed_compliance_exits_with_non_zero() {
   assert_not_equals "0" "$exit_code"
 }
 
+# --- Multi-release JARs ---
+
+build_multi_release_jar() {
+  local base_release="$1"
+  local versioned_dir="$2"
+  local versioned_release="$3"
+  local src_dir="$WORK_DIR/src"
+  mkdir -p "$src_dir/base" "$src_dir/versioned"
+  echo 'public class Hello { }' > "$src_dir/Hello.java"
+  javac --release "$base_release" -d "$src_dir/base" "$src_dir/Hello.java"
+  javac --release "$versioned_release" -d "$src_dir/versioned" "$src_dir/Hello.java"
+  mkdir -p "$src_dir/base/META-INF/versions/$versioned_dir"
+  cp "$src_dir/versioned/Hello.class" "$src_dir/base/META-INF/versions/$versioned_dir/Hello.class"
+  echo "Multi-Release: true" > "$src_dir/manifest.txt"
+  jar cfm "$WORK_DIR/multi-release.jar" "$src_dir/manifest.txt" -C "$src_dir/base" .
+}
+
+function test_multi_release_classes_for_newer_java_are_ignored() {
+  build_multi_release_jar 8 17 17
+
+  local output
+  local exit_code=0
+  output=$(run_verify "$WORK_DIR" "8" "" "0") || exit_code=$?
+
+  assert_contains "Checked 1 class(es)" "$output"
+  assert_equals "0" "$exit_code"
+}
+
+function test_multi_release_classes_visible_to_allowed_java_are_checked() {
+  build_multi_release_jar 8 11 21
+
+  local output
+  local exit_code=0
+  output=$(run_verify "$WORK_DIR" "17" "" "0") || exit_code=$?
+
+  assert_contains "META-INF/versions/11/Hello.class — bytecode 65 exceeds allowed 61" "$output"
+  assert_equals "1" "$exit_code"
+}
+
 # --- Java version input ---
 
 function test_java_version_compliant_jar() {
@@ -308,6 +347,20 @@ function test_excluded_jar_suffixes_are_skipped() {
   run_verify "$WORK_DIR" "" "52" "0"
 
   assert_successful_code
+}
+
+# --- Bash compatibility ---
+
+function test_runs_with_system_bash() {
+  # /bin/bash is 3.2 on macOS
+  build_jar_with_release 8 "good.jar"
+
+  local output
+  local exit_code=0
+  output=$(INPUT_DIRECTORY="$WORK_DIR" INPUT_BYTECODE_VERSION="52" INPUT_MAX_CHECKS="0" /bin/bash "$VERIFY_SH" 2>&1) || exit_code=$?
+
+  assert_contains "Checked 1 class(es) — OK" "$output"
+  assert_equals "0" "$exit_code"
 }
 
 # --- Report-only mode ---
