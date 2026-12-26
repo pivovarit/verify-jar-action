@@ -9,14 +9,32 @@ CYAN='\033[0;36m'
 NC='\033[0m'
 
 DIR="${INPUT_DIRECTORY}"
-MAX_CHECKS="${INPUT_MAX_CHECKS}"
+MAX_CHECKS="${INPUT_MAX_CHECKS:-0}"
 FAIL_ON_VIOLATION="${INPUT_FAIL_ON_VIOLATION:-true}"
 
+invalid_input() {
+  echo -e "${RED}ERROR: invalid $1: '$2' (expected $3)${NC}"
+  exit 1
+}
+
 if [ -n "${INPUT_JAVA_VERSION:-}" ]; then
+  [[ "$INPUT_JAVA_VERSION" =~ ^[1-9][0-9]*$ ]] ||
+    invalid_input "java-version" "$INPUT_JAVA_VERSION" "a number, e.g. 8, 11, 17"
   BYTECODE_VERSION=$(( INPUT_JAVA_VERSION + 44 ))
 else
-  BYTECODE_VERSION="${INPUT_BYTECODE_VERSION}"
+  BYTECODE_VERSION="${INPUT_BYTECODE_VERSION:-52}"
+  [[ "$BYTECODE_VERSION" =~ ^[1-9][0-9]*$ ]] ||
+    invalid_input "bytecode-version" "$BYTECODE_VERSION" "a number, e.g. 52, 55, 61"
 fi
+
+[[ "$MAX_CHECKS" =~ ^[0-9]+$ ]] ||
+  invalid_input "max-checks" "$MAX_CHECKS" "a non-negative number"
+
+case "$FAIL_ON_VIOLATION" in
+  true|True|TRUE) FAIL_ON_VIOLATION="true" ;;
+  false|False|FALSE) FAIL_ON_VIOLATION="false" ;;
+  *) invalid_input "fail-on-violation" "$FAIL_ON_VIOLATION" "true or false" ;;
+esac
 
 echo -e "${BLUE}Scanning JARs in: $DIR${NC}"
 
