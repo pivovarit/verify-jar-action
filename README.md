@@ -11,6 +11,7 @@ Fail the build if any `.class` file in a JAR is compiled for a higher Java versi
 - Supports multi-release JARs: classes in `META-INF/versions/N` are checked only if `N` is within the allowed Java version.
 - Checks the major bytecode version of each class.
 - Fails the workflow if any class exceeds the configured maximum Java version.
+- Fails the workflow if a JAR or a class can't be read, instead of skipping it.
 - Report-only mode for auditing without failing the build.
 - GitHub Step Summary with per-JAR results and detailed violation reports.
 

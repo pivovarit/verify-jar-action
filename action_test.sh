@@ -107,6 +107,71 @@ function test_no_jar_files_exits_with_non_zero() {
   assert_not_equals "0" "$exit_code"
 }
 
+function test_corrupt_jar_fails() {
+  echo "not a zip" > "$WORK_DIR/corrupt.jar"
+
+  local output
+  local exit_code=0
+  output=$(run_verify "$WORK_DIR" "" "52" "0") || exit_code=$?
+
+  assert_contains "could not read JAR" "$output"
+  assert_equals "1" "$exit_code"
+}
+
+function test_corrupt_jar_only_warns_in_report_only_mode() {
+  echo "not a zip" > "$WORK_DIR/corrupt.jar"
+
+  local output
+  local exit_code=0
+  output=$(run_verify "$WORK_DIR" "" "52" "0" "false") || exit_code=$?
+
+  assert_contains "WARNING: could not read JAR" "$output"
+  assert_equals "0" "$exit_code"
+}
+
+function test_unreadable_class_fails() {
+  mkdir -p "$WORK_DIR/src"
+  echo "x" > "$WORK_DIR/src/Broken.class"
+  jar cf "$WORK_DIR/broken.jar" -C "$WORK_DIR/src" Broken.class
+
+  local output
+  local exit_code=0
+  output=$(run_verify "$WORK_DIR" "" "52" "0") || exit_code=$?
+
+  assert_contains "could not read class version: Broken.class" "$output"
+  assert_equals "1" "$exit_code"
+}
+
+function test_non_ascii_class_name_is_readable() {
+  mkdir -p "$WORK_DIR/src"
+  echo 'public class Zażółć { }' > "$WORK_DIR/src/Zażółć.java"
+  javac -encoding UTF-8 --release 8 -d "$WORK_DIR/src" "$WORK_DIR/src/Zażółć.java"
+  jar cf "$WORK_DIR/non-ascii.jar" -C "$WORK_DIR/src" Zażółć.class
+
+  local output
+  local exit_code=0
+  output=$(run_verify "$WORK_DIR" "" "52" "0") || exit_code=$?
+
+  assert_contains "Checked 1 class(es) — OK" "$output"
+  assert_equals "0" "$exit_code"
+}
+
+function test_missing_jar_tool_fails() {
+  build_jar_with_release 17 "bad.jar"
+  mkdir -p "$WORK_DIR/bin"
+  local tool
+  for tool in bash find basename grep head unzip od awk cat; do
+    ln -s "$(type -P "$tool")" "$WORK_DIR/bin/$tool"
+  done
+
+  local output
+  local exit_code=0
+  output=$(PATH="$WORK_DIR/bin" run_verify "$WORK_DIR" "" "52" "0") || exit_code=$?
+
+  assert_contains "'jar' not found on PATH" "$output"
+  assert_equals "1" "$exit_code"
+}
+
 # --- Basic compliance ---
 
 function test_compliant_jar_exits_with_zero() {
@@ -143,6 +208,26 @@ function test_jar_no_class_files_exits_with_zero() {
   output=$(run_verify "$WORK_DIR" "" "52" "0")
 
   assert_contains "skipping" "$output"
+}
+
+function test_large_non_compliant_class_is_not_skipped() {
+  # the class has to outgrow the pipe buffer (64KB)
+  local src_dir="$WORK_DIR/src"
+  local a b c
+  a=$(printf 'a%.0s' {1..60000})
+  b=$(printf 'b%.0s' {1..60000})
+  c=$(printf 'c%.0s' {1..60000})
+  mkdir -p "$src_dir"
+  echo "public class Large { String a = \"$a\"; String b = \"$b\"; String c = \"$c\"; }" > "$src_dir/Large.java"
+  javac --release 17 -d "$src_dir" "$src_dir/Large.java"
+  jar cf "$WORK_DIR/large.jar" -C "$src_dir" Large.class
+
+  local output
+  local exit_code=0
+  output=$(run_verify "$WORK_DIR" "" "52" "0") || exit_code=$?
+
+  assert_contains "Large.class — bytecode 61 exceeds allowed 52" "$output"
+  assert_equals "1" "$exit_code"
 }
 
 # --- Max checks ---
