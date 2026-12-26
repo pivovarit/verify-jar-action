@@ -8,6 +8,7 @@ Fail the build if any `.class` file in a JAR is compiled for a higher Java versi
 
 - Scans JAR files in a given directory.
 - Inspects all `.class` files (ignores `module-info.class` and `package-info.class`).
+- Supports multi-release JARs: classes in `META-INF/versions/N` are checked only if `N` is within the allowed Java version.
 - Checks the major bytecode version of each class.
 - Fails the workflow if any class exceeds the configured maximum Java version.
 - Fails the workflow if a JAR or a class can't be read, instead of skipping it.
@@ -36,24 +37,25 @@ jobs:
   verify-jar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Verify jar compatibility (using java-version)
-        uses: pivovarit/verify-jar-action@v1.2.0
+        uses: pivovarit/verify-jar-action@v1.4.0
         with:
           directory: 'target'
           java-version: '11'
 
       - name: Verify jar compatibility (using bytecode-version)
-        uses: pivovarit/verify-jar-action@v1.2.0
+        uses: pivovarit/verify-jar-action@v1.4.0
         with:
           directory: 'target'
           bytecode-version: '52'
           max-checks: 10
 
       - name: Audit jar compatibility (report-only, no build failure)
-        uses: pivovarit/verify-jar-action@v1.2.0
+        uses: pivovarit/verify-jar-action@v1.4.0
         with:
           directory: 'target'
           java-version: '17'
           fail-on-violation: 'false'
+```
